@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Particle Portrait</title>
+
+<style>
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: radial-gradient(circle, #17243a, #05070c);
+    color: white;
+    font-family: Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow-x: hidden;
+}
+
+.container {
+    width: 100%;
+    max-width: 650px;
+    padding: 20px;
+    text-align: center;
+}
+
+h1 {
+    font-size: 28px;
+    letter-spacing: 3px;
+    margin-bottom: 10px;
+}
+
+.subtitle {
+    color: #9eabc2;
+    margin-bottom: 20px;
+}
+
+canvas {
+    width: 100%;
+    max-height: 75vh;
+    aspect-ratio: 576 / 1024;
+    border: 1px solid #34445e;
+    border-radius: 18px;
+    box-shadow: 0 0 40px #345b9b44;
+    background: #070a12;
+}
+
+.controls {
+    margin-top: 20px;
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+button, label {
+    padding: 12px 20px;
+    border: 1px solid #50658a;
+    border-radius: 10px;
+    background: #17243a;
+    color: white;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+button:hover, label:hover {
+    background: #304c75;
+    transform: translateY(-2px);
+}
+
+input {
+    display: none;
+}
+
+footer {
+    color: #75849e;
+    font-size: 12px;
+    margin-top: 18px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>BUILT FROM LIGHT</h1>
+
+    <p class="subtitle">
+        Thousands of particles. One portrait.
+    </p>
+
+    <canvas id="canvas" width="576" height="1024"></canvas>
+
+    <div class="controls">
+
+        <button onclick="restartAnimation()">
+            ↻ Replay Animation
+        </button>
+
+        <label for="upload">
+            Upload Photo
+        </label>
+
+        <input type="file" id="upload" accept="image/*">
+
+    </div>
+
+    <footer>
+        A digital portrait experience
+    </footer>
+
+</div>
+
+
+<script>
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const W = canvas.width;
+const H = canvas.height;
+
+let particles = [];
+let photo = new Image();
+let ready = false;
+let startTime = performance.now();
+
+
+// --------------------------------
+// LOAD YOUR PHOTO
+// --------------------------------
+
+photo.onload = function() {
+    createParticles();
+};
+
+photo.onerror = function() {
+    drawBackground();
+    ctx.fillStyle = "white";
+    ctx.font = "20px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("Upload your photo below", W/2, H/2);
+};
+
+// Keep your photo in the same folder as index.html.
+// Name it your_photo.jpg.
+photo.src = "your_photo.jpg";
+
+
+// --------------------------------
+// BACKGROUND
+// --------------------------------
+
+function drawBackground() {
+
+    let gradient = ctx.createLinearGradient(0, 0, 0, H);
+
+    gradient.addColorStop(0, "#070a12");
+    gradient.addColorStop(1, "#111b2b");
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, W, H);
+
+}
+
+
+// --------------------------------
+// EASING FUNCTION
+// --------------------------------
+
+function ease(value) {
+
+    value = Math.max(0, Math.min(1, value));
+
+    return value * value * (3 - 2 * value);
+
+}
+
+
+// --------------------------------
+// CREATE PARTICLES
+// --------------------------------
+
+function createParticles() {
+
+    const pw = 430;
+    const ph = 610;
+
+    const scale = Math.min(
+        pw / photo.width,
+        ph / photo.height
+    );
+
+    const iw = photo.width * scale;
+    const ih = photo.height * scale;
+
+    const temp = document.createElement("canvas");
+
+    temp.width = pw;
+    temp.height = ph;
+
+    const tctx = temp.getContext("2d");
+
+    tctx.fillStyle = "#070a11";
+    tctx.fillRect(0, 0, pw, ph);
+
+    tctx.drawImage(
+        photo,
+        (pw-iw)/2,
+        (ph-ih)/2,
+        iw,
+        ih
+    );
+
+    const imageData = tctx.getImageData(
+        0, 0, pw, ph
+    ).data;
+
+    particles = [];
+
+    for(let y = 8; y < ph-8; y += 3) {
+
+        for(let x = 8; x < pw-8; x += 3) {
+
+            const index = (y * pw + x) * 4;
+
+            const r = imageData[index];
+            const g = imageData[index+1];
+            const b = imageData[index+2];
+
+            if((r+g+b)/3 > 22 || Math.random() < 0.1) {
+
+                particles.push({
+
+                    tx: 73 + x,
+                    ty: 217 + y,
+
+                    sx: Math.random() * (W+160) - 80,
+                    sy: Math.random() * (H-260) + 130,
+
+                    r: r,
+                    g: g,
+                    b: b,
+
+                    phase: Math.random() * Math.PI * 2,
+
+                    size: Math.random() < 0.04 ? 2 : 1
+
+                });
+
+            }
+
+        }
+
+    }
+
+    // Limit particles for smoother performance.
+
+    particles.sort(() => Math.random() - 0.5);
+
+    particles = particles.slice(0, 14000);
+
+    ready = true;
+
+    startTime = performance.now();
+
+}
+
+
+// --------------------------------
+// CODE INTRO ANIMATION
+// --------------------------------
+
+function codeAnimation(t) {
+
+    drawBackground();
+
+    ctx.fillStyle = "#0d1420";
+    ctx.strokeStyle = "#40516d";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+
+    ctx.roundRect(24, 170, 528, 660, 14);
+
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#202c40";
+    ctx.fillRect(25, 171, 526, 38);
+
+    const colors = [
+        "#ff6259",
+        "#ffbd45",
+        "#36c96a"
+    ];
+
+    colors.forEach((color, i) => {
+
+        ctx.beginPath();
+
+        ctx.arc(47+i*19, 190, 5, 0, Math.PI*2);
+
+        ctx.fillStyle = color;
+        ctx.fill();
+
+    });
+
+    ctx.fillStyle = "#d5deed";
+    ctx.font = "12px monospace";
+
+    ctx.fillText(
+        "particle_portrait.js",
+        120,
+        194
+    );
+
+    const lines = [
+
+        "const canvas = document.querySelector('canvas');",
+
+        "const particles = [];",
+
+        "",
+
+        "function createParticles(photo) {",
+
+        "    // Read the image pixels",
+
+        "    // Convert pixels into particles",
+
+        "}",
+
+        "",
+
+        "function animate() {",
+
+        "    requestAnimationFrame(animate);",
+
+        "    drawGlowingParticles();",
+
+        "}",
+
+        "",
+
+        "// Building a portrait from light",
+
+        "// One particle at a time"
+
+    ];
+
+    ctx.font = "12px monospace";
+
+    const count = Math.min(
+        lines.length,
+        Math.floor(t*5)+1
+    );
+
+    for(let i=0; i<count; i++) {
+
+        const y = 246 + i*31;
+
+        ctx.fillStyle = "#596983";
+
+        ctx.fillText(
+            String(i+1).padStart(2,"0"),
+            56,
+            y
+        );
+
+        ctx.fillStyle =
+            lines[i].includes("function") ? "#75c2ff" :
+            lines[i].includes("const") ? "#c69aff" :
+            "#ffc17d";
+
+        ctx.fillText(lines[i], 88, y);
+
+    }
+
+    ctx.fillStyle = "#a4b2c9";
+    ctx.font = "12px Arial";
+    ctx.textAlign = "center";
+
+    ctx.fillText(
+        "A portrait rebuilt from thousands of particles",
+        W/2,
+        880
+    );
+
+    ctx.textAlign = "left";
+
+}
+
+
+// --------------------------------
+// PARTICLE ANIMATION
+// --------------------------------
+
+function particleAnimation(t) {
+
+    drawBackground();
+
+    ctx.fillStyle = "#03050a";
+    ctx.strokeStyle = "#2c3a52";
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+
+    ctx.roundRect(25, 115, 526, 780, 24);
+
+    ctx.fill();
+    ctx.stroke();
+
+    let progress = ease((t-3.4)/4);
+
+    const glow = ctx.createRadialGradient(
+        W/2, H/2, 20,
+        W/2, H/2, 430
+    );
+
+    glow.addColorStop(0, "#416db522");
+    glow.addColorStop(1, "transparent");
+
+    ctx.fillStyle = glow;
+    ctx.fillRect(40, 130, 496, 748);
+
+    ctx.save();
+
+    ctx.globalCompositeOperation = "lighter";
+
+    for(const p of particles) {
+
+        const drift = (1-progress)*10;
+
+        const x =
+            p.sx*(1-progress) +
+            p.tx*progress +
+            Math.sin(t*2+p.phase)*drift;
+
+        const y =
+            p.sy*(1-progress) +
+            p.ty*progress +
+            Math.cos(t*1.6+p.phase)*drift;
+
+        const shimmer =
+            0.35 + 0.65 *
+            Math.sin(t*3+p.phase)**2;
+
+        let r = p.r;
+        let g = p.g;
+        let b = p.b;
+
+        if(t < 7.4) {
+
+            const mix = (1-progress)*0.55;
+
+            r = r*(1-mix)+170*mix;
+            g = g*(1-mix)+205*mix;
+            b = b*(1-mix)+255*mix;
+
+        }
+
+        // Outer glow
+
+        ctx.fillStyle =
+            `rgba(${r|0},${g|0},${b|0},${0.2*shimmer})`;
+
+        ctx.beginPath();
+
+        ctx.arc(x, y, 3, 0, Math.PI*2);
+
+        ctx.fill();
+
+        // Main particle
+
+        ctx.fillStyle =
+            `rgba(${r|0},${g|0},${b|0},${0.45+0.55*shimmer})`;
+
+        ctx.beginPath();
+
+        ctx.arc(x, y, p.size, 0, Math.PI*2);
+
+        ctx.fill();
+
+    }
+
+    ctx.restore();
+
+    if(t > 7.2) {
+
+        ctx.fillStyle = "#a2b3cf";
+        ctx.font = "12px Arial";
+        ctx.textAlign = "center";
+
+        ctx.fillText(
+            "BUILT FROM LIGHT • YOUR PHOTO",
+            W/2,
+            930
+        );
+
+        ctx.textAlign = "left";
+
+    }
+
+}
+
+
+// --------------------------------
+// MAIN ANIMATION LOOP
+// --------------------------------
+
+function animate(now) {
+
+    const t = (now-startTime)/1000;
+
+    if(t < 3.3) {
+
+        codeAnimation(t);
+
+    }
+
+    else if(ready) {
+
+        particleAnimation(t);
+
+    }
+
+    else {
+
+        drawBackground();
+
+    }
+
+    requestAnimationFrame(animate);
+
+}
+
+
+// --------------------------------
+// UPLOAD ANOTHER PHOTO
+// --------------------------------
+
+document.getElementById("upload").onchange = function(e) {
+
+    const file = e.target.files[0];
+
+    if(!file) return;
+
+    const url = URL.createObjectURL(file);
+
+    const newImage = new Image();
+
+    newImage.onload = function() {
+
+        photo = newImage;
+
+        createParticles();
+
+        URL.revokeObjectURL(url);
+
+    };
+
+    newImage.src = url;
+
+};
+
+
+// --------------------------------
+// REPLAY
+// --------------------------------
+
+function restartAnimation() {
+
+    if(ready) {
+
+        createParticles();
+
+    }
+
+    else {
+
+        startTime = performance.now();
+
+    }
+
+}
+
+
+// START
+
+requestAnimationFrame(animate);
+
+</script>
+
+</body>
+</html>
